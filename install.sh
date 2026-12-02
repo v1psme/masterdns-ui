@@ -1,6 +1,6 @@
 #!/bin/sh
 # Установка веб-панели MasterDNS на роутер Keenetic/Netcraze с Entware.
-#   curl -fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/install.sh | sh
+#   curl -4fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/install.sh | sh
 #   ... | sh -s uninstall     — удалить панель (MasterDNS и его настройки остаются)
 set -e
 REPO="${REPO:-v1psme/masterdns-ui}"
@@ -29,9 +29,9 @@ esac
 URL=https://github.com/$REPO/releases/latest/download
 TMP=/opt/tmp/masterdns-ui.$$; mkdir -p /opt/tmp
 echo "Скачиваю панель для $A..."
-curl -fsSL -o $TMP "$URL/masterdns-ui-linux-$A" || { echo "Не удалось скачать с GitHub"; rm -f $TMP; exit 1; }
+curl -4fsSL -o $TMP "$URL/masterdns-ui-linux-$A" || { echo "Не удалось скачать с GitHub"; rm -f $TMP; exit 1; }
 if command -v sha256sum >/dev/null 2>&1; then
-    SUM=$(curl -fsSL "$URL/SHA256SUMS" | awk -v f="masterdns-ui-linux-$A" '$2==f || $2=="*"f {print $1}')
+    SUM=$(curl -4fsSL "$URL/SHA256SUMS" | awk -v f="masterdns-ui-linux-$A" '$2==f || $2=="*"f {print $1}')
     [ -n "$SUM" ] && [ "$(sha256sum $TMP | awk '{print $1}')" = "$SUM" ] || { echo "Контрольная сумма не совпала — не устанавливаю"; rm -f $TMP; exit 1; }
 fi
 chmod 755 $TMP

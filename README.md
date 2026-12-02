@@ -14,10 +14,10 @@ MasterDNS — туннель через DNS-запросы: медленный, 
 На роутере (SSH в Entware):
 
 ```sh
-curl -fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/install.sh | sh
+curl -4fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/install.sh | sh
 ```
 
-Тот же скрипт без релиза: `https://raw.githubusercontent.com/v1psme/masterdns-ui/main/install.sh` (у некоторых операторов raw.githubusercontent.com заблокирован).
+Тот же скрипт без релиза: `https://raw.githubusercontent.com/v1psme/masterdns-ui/main/install.sh`.
 
 Откройте `http://<IP роутера>:2223`, войдите логином/паролем администратора роутера и:
 
@@ -26,7 +26,7 @@ curl -fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/insta
 3. **Соединение для политик → Создать Proxy-соединение** — появится `ProxyN «MasterDNS»` (SOCKS5 127.0.0.1:18000).
    Добавьте его в политику: веб-интерфейс роутера → «Приоритеты подключений», последним.
 
-Удаление панели: `curl -fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/install.sh | sh -s uninstall`
+Удаление панели: `curl -4fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/install.sh | sh -s uninstall`
 
 ## Возможности
 
@@ -55,8 +55,8 @@ curl -fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/insta
 ## Сборка
 
 ```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=v0.3.3 -X main.repo=v1psme/masterdns-ui" .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=v0.3.4 -X main.repo=v1psme/masterdns-ui" .
 # MIPS (KN-1212 и т.п.): GOARCH=mipsle GOMIPS=softfloat
 ```
 
-Релиз: `git tag v0.3.3 && git push --tags` — GitHub Actions соберёт arm64 / mipsle / mips / arm и выложит с `SHA256SUMS`.
+Релиз: `git tag v0.3.4 && git push --tags` — GitHub Actions соберёт arm64 / mipsle / mips / arm и выложит с `SHA256SUMS`.

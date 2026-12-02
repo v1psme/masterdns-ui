@@ -126,7 +126,7 @@ func issueSession(w http.ResponseWriter) {
 
 func ndmLogin(login, pass string) error {
 	jar, _ := cookiejar.New(nil)
-	c := &http.Client{Jar: jar, Timeout: 10 * time.Second}
+	c := &http.Client{Jar: jar, Timeout: 10 * time.Second, Transport: transport4}
 	r, err := c.Get(authURL)
 	if err != nil {
 		return fmt.Errorf("роутер не отвечает: %v", err)

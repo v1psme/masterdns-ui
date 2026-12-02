@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -45,7 +46,19 @@ type release struct {
 	Assets []asset `json:"assets"`
 }
 
-var gh = &http.Client{Timeout: 3 * time.Minute, Transport: &http.Transport{Proxy: nil}}
+// transport4 — только IPv4: IPv6-маршрут роутера может вести в неработающее Proxy-соединение,
+// и тогда запросы по IPv6 зависают.
+var transport4 = &http.Transport{
+	Proxy:               nil,
+	ForceAttemptHTTP2:   true,
+	TLSHandshakeTimeout: 20 * time.Second,
+	IdleConnTimeout:     60 * time.Second,
+	DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
+		return (&net.Dialer{Timeout: 30 * time.Second}).DialContext(ctx, "tcp4", addr)
+	},
+}
+
+var gh = &http.Client{Timeout: 3 * time.Minute, Transport: transport4}
 
 func latestRelease(r string) (*release, error) {
 	req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+r+"/releases/latest", nil)
