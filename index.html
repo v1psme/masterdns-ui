@@ -28,6 +28,11 @@ button:disabled{opacity:.55;cursor:wait}
 .msg.ok{display:block;background:color-mix(in srgb,var(--ok) 14%,transparent)}
 .msg.err{display:block;background:color-mix(in srgb,var(--bad) 14%,transparent)}
 .msg.wait{display:block;background:color-mix(in srgb,var(--acc) 12%,transparent)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.prog{margin-top:10px;font-size:14px;padding:10px;border-radius:8px;background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.spin{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite}
 .hint{color:var(--mut);font-size:13px;margin:6px 0 0}
 pre{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:320px;overflow:auto;margin:8px 0 0;background:var(--bg);padding:10px;border-radius:8px}
 .top{display:flex;justify-content:space-between;align-items:flex-start}
@@ -76,6 +81,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px}
     <button id="b-panel" hidden>Обновить панель</button>
     <button id="b-chk">Проверить обновления</button>
     <label class="chk"><input type="checkbox" id="autoupd"> <span>Автообновление (раз в сутки)<br><span class="hint warn">Версия клиента должна подходить к серверу. Если сервер не обновлялся, новый клиент может не подключиться — тогда выключите и нажмите «Установить» после обновления сервера.</span></span></label>
+    <div id="pg" class="prog" hidden role="status"><span class="spin" id="pgs"></span><span id="pgt"></span><div class="bar" id="pgb"><i id="pgi"></i></div></div>
     <div id="um" class="msg"></div>
   </div>
 
@@ -213,8 +219,53 @@ $('b-start').onclick=()=>act($('am'),()=>api('/api/action',{action:'start'}));
 $('b-stop').onclick=()=>act($('am'),()=>api('/api/action',{action:'stop'}),'Останавливаю…');
 $('b-restart').onclick=()=>act($('am'),()=>api('/api/action',{action:'restart'}));
 $('b-test').onclick=()=>act($('am'),()=>api('/api/test',{}),'Проверяю…');
-$('b-inst').onclick=()=>act($('um'),()=>api('/api/install',{what:'masterdns'}),'Скачиваю с GitHub и устанавливаю…');
-$('b-panel').onclick=()=>act($('um'),()=>api('/api/install',{what:'panel'}),'Обновляю панель…');
+const mb=n=>(n/1048576).toFixed(1);
+function showProg(text,pct){ // pct: число — шкала, undefined — кружок
+  const bar=pct!==undefined;
+  $('pg').hidden=false;$('pgt').textContent=text;$('pgs').hidden=bar;$('pgs').style.display=bar?'none':'';
+  $('pgb').hidden=!bar;if(bar)$('pgi').style.width=pct+'%';
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitRestart(old){ // ждём новую панель; 401 — она уже перезапущена, вход нужен заново
+  const end=Date.now()+90000;
+  while(Date.now()<end){
+    await sleep(1500);
+    try{
+      const r=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+      if(r.status===401)return true;
+      if(r.ok&&(await r.json()).panel!==old)return true;
+    }catch(e){}
+  }
+  return false;
+}
+async function install(what){
+  if(busy)return;busy=true;
+  const old=$('ver').textContent,bs=document.querySelectorAll('button');bs.forEach(b=>b.disabled=true);
+  msg($('um'),'','');showProg('Проверяю версию на GitHub…');
+  let run=true;
+  (async()=>{while(run){
+    try{
+      const p=await api('/api/progress');
+      if(run){
+        if(p.phase==='download')p.total>0?showProg('Скачиваю… '+mb(p.done)+' из '+mb(p.total)+' МБ',Math.min(100,Math.round(p.done*100/p.total))):showProg('Скачиваю… '+mb(p.done)+' МБ');
+        else if(p.phase==='install')showProg('Устанавливаю…');
+      }
+    }catch(e){}
+    await sleep(500);
+  }})();
+  try{
+    const j=await api('/api/install',{what});run=false;
+    if(j.restart){
+      showProg(j.message+' Страница обновится сама…');
+      if(await waitRestart(old)){location.reload();return}
+      throw new Error('Панель не ответила за 90 секунд — обновите страницу вручную');
+    }
+    msg($('um'),j.ok===false?'err':'ok',j.message||'Готово');
+  }catch(e){msg($('um'),'err',e.message)}
+  run=false;$('pg').hidden=true;busy=false;bs.forEach(b=>b.disabled=false);refresh();
+}
+$('b-inst').onclick=()=>install('masterdns');
+$('b-panel').onclick=()=>install('panel');
 $('b-chk').onclick=()=>act($('um'),async()=>{const u=await api('/api/updates',{force:true});return{ok:!u.error,message:u.error||'Проверено: MasterDNS '+(u.masterdns||'?')+(u.panel?', панель '+u.panel:'')}},'Проверяю GitHub…');
 $('b-link').onclick=()=>act($('lkm'),async()=>{const v=$('link').value.trim();if(!v)throw new Error('вставьте ссылку');const j=await api('/api/link',{link:v});$('link').value='';return j});
 $('b-key').onclick=()=>act($('km'),async()=>{const v=$('key').value.trim();if(!v)throw new Error('вставьте ключ');const j=await api('/api/key',{key:v});$('key').value='';return j});

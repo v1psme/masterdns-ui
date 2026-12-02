@@ -19,7 +19,7 @@ curl -4fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/inst
 
 Тот же скрипт без релиза: `https://raw.githubusercontent.com/v1psme/masterdns-ui/main/install.sh`.
 
-Откройте `http://<IP роутера>:2223`, войдите логином/паролем администратора роутера и:
+Откройте `http://<IP роутера>:2223`, (по умолчанию без пароля, только из домашней сети) и:
 
 1. **Компоненты → Установить MasterDNS** — скачает клиент с GitHub под архитектуру роутера (sha256 сверяется).
 2. **Ссылка из личного кабинета** — вставьте `masterdns://v1/...`, нажмите «Сохранить и подключить».
@@ -40,7 +40,8 @@ curl -4fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/inst
   2 удачи — `up`.
 - Версии MasterDNS и панели с GitHub, кнопки обновления, галочка «Автообновление» (раз в сутки).
   Версия клиента должна быть совместима с сервером.
-- Вход через `/auth` самого Keenetic; галочка «Требовать логин и пароль» (выключенная — вход без пароля из LAN).
+- Вход через `/auth` самого Keenetic; галочка «Требовать логин и пароль» (по умолчанию выключена — вход без пароля из LAN).
+- Панель открывается только по IP-адресу: запросы по доменному имени отклоняются (защита от DNS rebinding).
 - Часовой пояс берётся из настроек роутера.
 
 ## Файлы на роутере
@@ -55,8 +56,8 @@ curl -4fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/inst
 ## Сборка
 
 ```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=v0.3.4 -X main.repo=v1psme/masterdns-ui" .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=v0.3.5 -X main.repo=v1psme/masterdns-ui" .
 # MIPS (KN-1212 и т.п.): GOARCH=mipsle GOMIPS=softfloat
 ```
 
-Релиз: `git tag v0.3.4 && git push --tags` — GitHub Actions соберёт arm64 / mipsle / mips / arm и выложит с `SHA256SUMS`.
+Релиз: `git tag v0.3.5 && git push --tags` — GitHub Actions соберёт arm64 / mipsle / mips / arm и выложит с `SHA256SUMS`.

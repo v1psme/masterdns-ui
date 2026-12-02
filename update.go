@@ -242,6 +242,42 @@ func checkUpdates(force bool) Updates {
 	return cachedUpdates()
 }
 
+// ---------- ход установки ----------
+
+// Progress — ход текущей установки для шкалы в панели (phase: "", check, download, install)
+type Progress struct {
+	Phase string `json:"phase"`
+	Done  int64  `json:"done"`
+	Total int64  `json:"total"` // 0 — размер неизвестен
+}
+
+var (
+	progMu sync.Mutex
+	prog   Progress
+)
+
+func setPhase(phase string, total int64) {
+	progMu.Lock()
+	prog = Progress{Phase: phase, Total: total}
+	progMu.Unlock()
+}
+
+func getProgress() Progress {
+	progMu.Lock()
+	defer progMu.Unlock()
+	return prog
+}
+
+type progReader struct{ r io.Reader }
+
+func (p progReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	progMu.Lock()
+	prog.Done += int64(n)
+	progMu.Unlock()
+	return n, err
+}
+
 // ---------- установка MasterDNS ----------
 
 func download(a *asset, want string, handle func(io.Reader) error) error {
@@ -253,10 +289,16 @@ func download(a *asset, want string, handle func(io.Reader) error) error {
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("загрузка %s: HTTP %d", a.Name, resp.StatusCode)
 	}
+	total := resp.ContentLength
+	if total <= 0 {
+		total = a.Size
+	}
+	setPhase("download", total)
 	h := sha256.New()
-	if err := handle(io.TeeReader(io.LimitReader(resp.Body, 64<<20), h)); err != nil {
+	if err := handle(io.TeeReader(io.LimitReader(progReader{resp.Body}, 64<<20), h)); err != nil {
 		return err
 	}
+	setPhase("install", 0)
 	if got := hex.EncodeToString(h.Sum(nil)); !strings.EqualFold(got, want) {
 		return fmt.Errorf("контрольная сумма %s не совпала — файл не установлен", a.Name)
 	}
@@ -264,6 +306,8 @@ func download(a *asset, want string, handle func(io.Reader) error) error {
 }
 
 func installMasterDNS() (string, error) {
+	setPhase("check", 0)
+	defer setPhase("", 0)
 	rel, err := latestRelease(mdnsRepo)
 	if err != nil {
 		return "", err
@@ -350,28 +394,31 @@ func installMasterDNS() (string, error) {
 
 // ---------- обновление панели ----------
 
-func updatePanel() (string, error) {
+// updatePanel: второе значение — панель перезапускается на новую версию
+func updatePanel() (string, bool, error) {
+	setPhase("check", 0)
+	defer setPhase("", 0)
 	if repo == "" {
-		return "", errors.New("в этой сборке не задан репозиторий панели")
+		return "", false, errors.New("в этой сборке не задан репозиторий панели")
 	}
 	rel, err := latestRelease(repo)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if !semverNewer(rel.Tag, version) {
-		return "Панель уже последней версии (" + version + ").", nil
+		return "Панель уже последней версии (" + version + ").", false, nil
 	}
 	a := rel.find(panelAssetName())
 	if a == nil {
-		return "", fmt.Errorf("в релизе %s нет сборки %s", rel.Tag, panelAssetName())
+		return "", false, fmt.Errorf("в релизе %s нет сборки %s", rel.Tag, panelAssetName())
 	}
 	sum, err := rel.sum(a)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	self, err := os.Executable()
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	tmp := self + ".new"
 	err = download(a, sum, func(r io.Reader) error {
@@ -385,21 +432,21 @@ func updatePanel() (string, error) {
 	})
 	if err != nil {
 		os.Remove(tmp)
-		return "", err
+		return "", false, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	out, _ := exec.CommandContext(ctx, tmp, "-version").CombinedOutput()
 	cancel()
 	if strings.TrimSpace(string(out)) != rel.Tag {
 		os.Remove(tmp)
-		return "", errors.New("новая версия панели не запускается — оставлена текущая")
+		return "", false, errors.New("новая версия панели не запускается — оставлена текущая")
 	}
 	if err := os.Rename(tmp, self); err != nil {
-		return "", err
+		return "", false, err
 	}
 	log.Printf("panel updated %s -> %s, restarting", version, rel.Tag)
 	go func() { time.Sleep(time.Second); os.Exit(0) }() // служба перезапустит через 5 с
-	return "Панель обновлена до " + rel.Tag + ", перезапускается — обновите страницу через 10 секунд.", nil
+	return "Панель обновлена до " + rel.Tag + ", перезапускается.", true, nil
 }
 
 func autoUpdateLoop() {
@@ -419,7 +466,7 @@ func autoUpdateLoop() {
 			}
 			if u.PanelNew {
 				mu.Lock()
-				msg, err := updatePanel()
+				msg, _, err := updatePanel()
 				mu.Unlock()
 				if err != nil {
 					event("автообновление панели: " + err.Error())

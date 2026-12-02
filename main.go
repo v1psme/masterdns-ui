@@ -1,6 +1,6 @@
 // masterdns-ui — лёгкая веб-панель для клиента MasterDNS на роутере Keenetic/Entware.
 //
-// Вход — логин/пароль администратора роутера (проверяет сам Keenetic через /auth).
+// Вход без пароля из LAN; в настройках можно требовать логин/пароль администратора роутера (проверяет сам Keenetic через /auth).
 // Позволяет вставить ссылку masterdns:// или ключ, править резолверы, управлять службой,
 // смотреть состояние и проверять выход. Ключ никогда не отдаётся обратно в браузер.
 //
@@ -62,7 +62,7 @@ var (
 	fails    = map[string][]time.Time{}
 
 	setMu    sync.RWMutex
-	settings = Settings{RequireLogin: true, Watchdog: true, WatchInterval: 60}
+	settings = Settings{RequireLogin: false, Watchdog: true, WatchInterval: 60}
 )
 
 // Settings — настройки панели, /opt/etc/masterdns/ui.json
@@ -702,18 +702,22 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 		readJSON(r, &in)
 		jsonOut(w, 200, checkUpdates(in.Force))
 
+	case "/api/progress":
+		jsonOut(w, 200, getProgress())
+
 	case "/api/install":
 		var in struct{ What string }
 		readJSON(r, &in)
 		mu.Lock()
 		defer mu.Unlock()
 		var msg string
+		var restart bool
 		var err error
 		switch in.What {
 		case "masterdns":
 			msg, err = installMasterDNS()
 		case "panel":
-			msg, err = updatePanel()
+			msg, restart, err = updatePanel()
 		default:
 			err = errors.New("неизвестный компонент")
 		}
@@ -721,7 +725,7 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 			jsonOut(w, 400, resp{"error": err.Error()})
 			return
 		}
-		jsonOut(w, 200, resp{"ok": true, "message": msg})
+		jsonOut(w, 200, resp{"ok": true, "message": msg, "restart": restart})
 
 	case "/api/logout":
 		if c, err := r.Cookie("mdui"); err == nil {
@@ -735,6 +739,26 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 	default:
 		jsonOut(w, 404, resp{"error": "not found"})
 	}
+}
+
+// hostOK — панель открывают только по IP или localhost. Имя в Host — признак DNS rebinding:
+// чужой сайт подменяет свой адрес на LAN-адрес панели.
+func hostOK(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	return strings.EqualFold(host, "localhost") || net.ParseIP(host) != nil
+}
+
+func checkHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !hostOK(r.Host) {
+			http.Error(w, "Откройте панель по IP-адресу роутера.", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -821,7 +845,7 @@ func main() {
 		}
 		handleAPI(w, r)
 	})
-	srv := &http.Server{Addr: *listen, Handler: mux, ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 300 * time.Second, IdleTimeout: 60 * time.Second}
+	srv := &http.Server{Addr: *listen, Handler: checkHost(mux), ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 300 * time.Second, IdleTimeout: 60 * time.Second}
 	go watchdogLoop()
 	go autoUpdateLoop()
 	log.Printf("masterdns-ui %s on http://%s", version, *listen)

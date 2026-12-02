@@ -1,5 +1,5 @@
 #!/bin/sh
-# Веб-панель MasterDNS: http://<IP роутера>:2223  (вход — логин/пароль администратора роутера)
+# Веб-панель MasterDNS: http://<IP роутера>:2223  (вход по паролю включается в настройках панели)
 BIN=/opt/sbin/masterdns-ui; LOG=/opt/var/log/masterdns-ui.log; PIDF=/var/run/masterdns-ui-loop.pid
 loop() { while :; do $BIN >>$LOG 2>&1; tail -n 200 $LOG > $LOG.t 2>/dev/null && mv $LOG.t $LOG; sleep 5; done; }
 case "$1" in
