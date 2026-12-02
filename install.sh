@@ -1,6 +1,6 @@
 #!/bin/sh
 # Установка веб-панели MasterDNS на роутер Keenetic/Netcraze с Entware.
-#   curl -fsSL https://raw.githubusercontent.com/v1psme/masterdns-ui/main/install.sh | sh
+#   curl -fsSL https://github.com/v1psme/masterdns-ui/releases/latest/download/install.sh | sh
 #   ... | sh -s uninstall     — удалить панель (MasterDNS и его настройки остаются)
 set -e
 REPO="${REPO:-v1psme/masterdns-ui}"
@@ -46,7 +46,7 @@ BIN=/opt/sbin/masterdns-ui; LOG=/opt/var/log/masterdns-ui.log; PIDF=/var/run/mas
 loop() { while :; do $BIN >>$LOG 2>&1; tail -n 200 $LOG > $LOG.t 2>/dev/null && mv $LOG.t $LOG; sleep 5; done; }
 case "$1" in
   start)   [ -f $PIDF ] && kill -0 $(cat $PIDF) 2>/dev/null && { echo "masterdns-ui running"; exit 0; }
-           sleep 3; loop </dev/null >/dev/null 2>&1 & echo $! > $PIDF; echo "masterdns-ui started" ;;
+           sleep 3; ( loop ) </dev/null >/dev/null 2>&1 & echo $! > $PIDF; echo "masterdns-ui started" ;;
   stop)    [ -f $PIDF ] && kill $(cat $PIDF) 2>/dev/null; rm -f $PIDF; killall masterdns-ui 2>/dev/null; echo "masterdns-ui stopped" ;;
   restart) $0 stop; sleep 1; $0 start ;;
   status)  pidof masterdns-ui >/dev/null && echo "alive $(pidof masterdns-ui)" || echo dead ;;
@@ -54,7 +54,7 @@ esac
 EOS
 chmod 755 $INIT
 mkdir -p /opt/var/log
-$INIT start >/dev/null
+$INIT start </dev/null >/dev/null 2>&1
 IP=$(ip -4 addr show br0 2>/dev/null | awk '/inet /{sub(/\/.*/,"",$2); print $2; exit}')
 echo "Готово: $($BIN -version). Откройте http://${IP:-<IP роутера>}:$PORT"
 echo "Вход — логин и пароль администратора роутера."

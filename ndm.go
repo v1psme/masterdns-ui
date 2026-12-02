@@ -53,9 +53,14 @@ var ifaceRe = regexp.MustCompile(`^interface (Proxy\d+)$`)
 
 // findProxy ищет в конфигурации Keenetic Proxy-соединение на 127.0.0.1:18000.
 func findProxy() ProxyInfo {
+	p, _ := readProxy()
+	return p
+}
+
+func readProxy() (ProxyInfo, error) {
 	rc, err := ndm("show running-config")
 	if err != nil {
-		return ProxyInfo{}
+		return ProxyInfo{}, err
 	}
 	var p ProxyInfo
 	var cur, curDesc, policy string
@@ -118,11 +123,14 @@ func findProxy() ProxyInfo {
 			}
 		}
 	}
-	return p
+	return p, nil
 }
 
 func createProxy() (string, error) {
-	p := findProxy()
+	p, err := readProxy()
+	if err != nil { // без списка занятых номеров можно испортить чужой ProxyN
+		return "", errors.New("не удалось прочитать конфигурацию Keenetic, попробуйте ещё раз")
+	}
 	if p.Name != "" {
 		return fmt.Sprintf("Соединение уже есть: %s «%s».", p.Name, p.Desc), nil
 	}
@@ -155,7 +163,15 @@ func createProxy() (string, error) {
 		}
 	}
 	ndm("system configuration save")
-	if findProxy().Name != name {
+	// на медленных Keenetic новое соединение попадает в running-config не сразу
+	found := false
+	for i := 0; i < 6 && !found; i++ {
+		if i > 0 {
+			time.Sleep(2 * time.Second)
+		}
+		found = findProxy().Name == name
+	}
+	if !found {
 		return "", errors.New("соединение не появилось в конфигурации")
 	}
 	os.Remove(wdMarker)

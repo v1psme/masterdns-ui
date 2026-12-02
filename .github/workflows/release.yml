@@ -20,7 +20,8 @@ jobs:
           CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go build -trimpath -ldflags "$LD" -o dist/masterdns-ui-linux-mipsle .
           CGO_ENABLED=0 GOOS=linux GOARCH=mips   GOMIPS=softfloat go build -trimpath -ldflags "$LD" -o dist/masterdns-ui-linux-mips .
           CGO_ENABLED=0 GOOS=linux GOARCH=arm    GOARM=7          go build -trimpath -ldflags "$LD" -o dist/masterdns-ui-linux-arm .
-          cd dist && sha256sum masterdns-ui-linux-* > SHA256SUMS
+          cp install.sh dist/
+          cd dist && sha256sum masterdns-ui-linux-* install.sh > SHA256SUMS
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

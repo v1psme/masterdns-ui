@@ -395,7 +395,7 @@ func waitResult() (bool, string) {
 			return true, "Туннель поднят: " + after(v, "testing:") + " резолверов. " + strings.ReplaceAll(after(lastMatch(l, "Selected Synced"), "]"), "Selected Synced ", "")
 		}
 		if lastMatch(l, "No valid connections found") != "" {
-			return false, "Сервер отверг все проверки — проверьте ключ/ссылку и резолверы."
+			return false, "Сервер отверг все проверки — проверьте ключ/ссылку и резолверы. Если домен новый — подождите несколько минут: DNS мог запомнить, что его нет; клиент продолжает попытки."
 		}
 	}
 	return false, "Нет итога за 60 с — смотрите журнал."
@@ -821,7 +821,7 @@ func main() {
 		}
 		handleAPI(w, r)
 	})
-	srv := &http.Server{Addr: *listen, Handler: mux, ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 120 * time.Second, IdleTimeout: 60 * time.Second}
+	srv := &http.Server{Addr: *listen, Handler: mux, ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 300 * time.Second, IdleTimeout: 60 * time.Second}
 	go watchdogLoop()
 	go autoUpdateLoop()
 	log.Printf("masterdns-ui %s on http://%s", version, *listen)

@@ -441,7 +441,7 @@ loop() {
 case "$1" in
   start)   [ -f $PIDF ] && kill -0 $(cat $PIDF) 2>/dev/null && exit 0
            [ -f $DIR/client_config.toml ] || { echo "no config"; exit 0; }
-           loop </dev/null >/dev/null 2>&1 & echo $! > $PIDF ;;
+           ( loop ) </dev/null >/dev/null 2>&1 & echo $! > $PIDF ;;
   stop)    [ -f $PIDF ] && kill $(cat $PIDF) 2>/dev/null; rm -f $PIDF; killall masterdns-client 2>/dev/null ;;
   restart) $0 stop; sleep 2; $0 start ;;
   status)  pidof masterdns-client >/dev/null && echo alive || echo dead ;;
