@@ -53,8 +53,8 @@ curl -fsSL https://raw.githubusercontent.com/v1psme/masterdns-ui/main/install.sh
 ## Сборка
 
 ```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=v0.3.0 -X main.repo=v1psme/masterdns-ui" .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=v0.3.1 -X main.repo=v1psme/masterdns-ui" .
 # MIPS (KN-1212 и т.п.): GOARCH=mipsle GOMIPS=softfloat
 ```
 
-Релиз: `git tag v0.3.0 && git push --tags` — GitHub Actions соберёт arm64 / mipsle / mips / arm и выложит с `SHA256SUMS`.
+Релиз: `git tag v0.3.1 && git push --tags` — GitHub Actions соберёт arm64 / mipsle / mips / arm и выложит с `SHA256SUMS`.

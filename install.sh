@@ -57,4 +57,9 @@ mkdir -p /opt/var/log
 $INIT start >/dev/null
 IP=$(ip -4 addr show br0 2>/dev/null | awk '/inet /{sub(/\/.*/,"",$2); print $2; exit}')
 echo "Готово: $($BIN -version). Откройте http://${IP:-<IP роутера>}:$PORT"
-echo "Вход — логин и пароль администратора роутера. В панели: «Установить MasterDNS», затем вставьте ссылку из личного кабинета."
+echo "Вход — логин и пароль администратора роутера."
+if [ ! -x /opt/sbin/masterdns-client ]; then
+    echo "В панели: «Установить MasterDNS», затем вставьте ссылку из личного кабинета."
+elif [ ! -s /opt/etc/masterdns/client_config.toml ]; then
+    echo "В панели: вставьте ссылку из личного кабинета."
+fi
