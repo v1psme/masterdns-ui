@@ -5,6 +5,10 @@ MasterDNS — туннель через DNS-запросы: медленный, 
 
 Панель — один бинарник на Go без зависимостей (~6 МБ, ~8 МБ памяти), порт **2223**, только локальная сеть.
 
+![Панель MasterDNS](docs/panel.png)
+
+<sub>На снимке демонстрационные данные.</sub>
+
 ## Установка
 
 На роутере (SSH в Entware):
@@ -49,7 +53,7 @@ curl -fsSL https://raw.githubusercontent.com/v1psme/masterdns-ui/main/install.sh
 ## Сборка
 
 ```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=v0.2.1 -X main.repo=v1psme/masterdns-ui" .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=v0.3.0 -X main.repo=v1psme/masterdns-ui" .
 # MIPS (KN-1212 и т.п.): GOARCH=mipsle GOMIPS=softfloat
 ```
 
