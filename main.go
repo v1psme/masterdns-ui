@@ -95,7 +95,10 @@ func clampInterval(n int) int {
 
 func saveSettings() error {
 	b, _ := json.Marshal(settings)
-	return os.WriteFile(uiPath, b, 0600)
+	if err := os.WriteFile(uiPath, b, 0600); err != nil {
+		return err
+	}
+	return os.Chmod(uiPath, 0600) // WriteFile не меняет права существующего файла
 }
 
 func getSettings() Settings {

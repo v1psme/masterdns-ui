@@ -68,7 +68,7 @@ wait_result() {   # ждём итог проверки MTU в журнале (д
 
 svc_restart() {
     [ -x "$SVC" ] || { chmod 755 "$SVC" 2>/dev/null || die "нет службы $SVC"; }
-    $SVC stop >/dev/null 2>&1; sleep 1; : > "$LOG"; $SVC start >/dev/null; say "Служба перезапущена, проверяю подключение..."
+    $SVC stop >/dev/null 2>&1; sleep 1; : > "$LOG"; $SVC start >/dev/null 2>&1; say "Служба перезапущена, проверяю подключение..."
     wait_result
 }
 
@@ -185,7 +185,7 @@ case $1 in
     resolvers) shift; cmd_resolvers "$@" ;;
     status)    cmd_status ;;
     test)      cmd_test ;;
-    start)     [ -x "$SVC" ] || chmod 755 "$SVC"; : > "$LOG"; $SVC start; wait_result ;;
+    start)     [ -x "$SVC" ] || chmod 755 "$SVC"; : > "$LOG"; $SVC start >/dev/null 2>&1; wait_result ;;
     restart)   svc_restart ;;
     stop)      $SVC stop ;;
     enable)    chmod 755 "$SVC"; say "Автозапуск включён" ;;
