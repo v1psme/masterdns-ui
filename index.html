@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MasterDNS</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#1d2330;--mut:#6b7280;--line:#e3e6eb;--acc:#2563eb;--ok:#16a34a;--bad:#dc2626;--warn:#d97706}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--fg:#e6e8ec;--mut:#9aa3b2;--line:#2a313d;--acc:#4f8bff;--ok:#22c55e;--bad:#f05252;--warn:#f59e0b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--mut);font-size:13px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:14px}
+.grid div:nth-child(odd){color:var(--mut)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.g{background:var(--ok)}.r{background:var(--bad)}.y{background:var(--warn)}
+textarea,input{width:100%;font:13px ui-monospace,Menlo,Consolas,monospace;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+textarea{min-height:70px;resize:vertical}
+input.pw{-webkit-text-security:disc}
+button{font:inherit;font-size:14px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;margin:8px 6px 0 0}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+.msg{margin-top:10px;font-size:14px;padding:8px 10px;border-radius:8px;display:none}
+.msg.ok{display:block;background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.msg.err{display:block;background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.msg.wait{display:block;background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+pre{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:320px;overflow:auto;margin:8px 0 0;background:var(--bg);padding:10px;border-radius:8px}
+.top{display:flex;justify-content:space-between;align-items:flex-start}
+#login{max-width:360px;margin:60px auto}
+#login label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+details summary{cursor:pointer;color:var(--mut);font-size:14px}
+.chk{display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin:6px 0}.chk input{width:auto;margin-top:3px}
+.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--acc) 15%,transparent);margin-left:6px}
+.warn{color:var(--warn)}
+@media (max-width:520px){.grid{grid-template-columns:1fr}.grid div:nth-child(odd){margin-top:6px}}
+</style>
+</head>
+<body>
+<main>
+<section id="login" class="card" hidden>
+  <h1>MasterDNS</h1>
+  <div class="sub">Вход — логин и пароль администратора роутера</div>
+  <form id="lf">
+    <label>Логин</label><input id="lu" autocomplete="username" value="admin">
+    <label>Пароль</label><input id="lp" type="password" autocomplete="current-password">
+    <button class="p" type="submit">Войти</button>
+    <div id="lm" class="msg"></div>
+  </form>
+</section>
+
+<section id="app" hidden>
+  <div class="top">
+    <div><h1>MasterDNS <span class="badge" id="ver"></span></h1><div class="sub">Резервный канал через DNS — работает при белых списках, скорость низкая</div></div>
+    <button id="out">Выйти</button>
+  </div>
+
+  <div class="card">
+    <h2>Состояние</h2>
+    <div class="grid" id="st"><div>Загрузка…</div><div></div></div>
+    <button class="p" id="b-start">Запустить</button>
+    <button id="b-stop">Остановить</button>
+    <button id="b-restart">Перезапустить</button>
+    <button id="b-test">Проверить выход и скорость</button>
+    <div id="am" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Компоненты</h2>
+    <div class="grid" id="cmp"></div>
+    <button class="p" id="b-inst">Установить MasterDNS</button>
+    <button id="b-panel" hidden>Обновить панель</button>
+    <button id="b-chk">Проверить обновления</button>
+    <label class="chk"><input type="checkbox" id="autoupd"> <span>Автообновление (раз в сутки)<br><span class="hint warn">Версия клиента должна подходить к серверу. Если сервер не обновлялся, новый клиент может не подключиться — тогда выключите и нажмите «Установить» после обновления сервера.</span></span></label>
+    <div id="um" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Ссылка из личного кабинета</h2>
+    <textarea id="link" class="pw" placeholder="masterdns://v1/..." autocomplete="off" spellcheck="false"></textarea>
+    <p class="hint">Вставьте ссылку целиком. Она содержит домен, шифрование и ключ. Сохранённый ключ здесь никогда не показывается.</p>
+    <button class="p" id="b-link">Сохранить и подключить</button>
+    <div id="lkm" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Соединение для политик</h2>
+    <div class="grid" id="px"></div>
+    <button class="p" id="b-pxc">Создать Proxy-соединение</button>
+    <button id="b-pxd" hidden>Удалить</button>
+    <label class="chk"><input type="checkbox" id="wd"> <span>Следить за каналом<br><span class="hint">Keenetic считает Proxy-соединение рабочим, даже когда туннель мёртв, и политика не переходит на следующий канал. Панель периодически проверяет выход через туннель: после 3 неудач подряд выключает соединение, после 2 удачных — включает.</span></span></label>
+    <label class="chk" style="align-items:center">Проверять каждые <input type="number" id="wdi" min="15" max="3600" step="5" style="width:90px"> секунд <button id="b-wdi" style="margin:0">Сохранить</button></label>
+    <p class="hint">От 15 до 3600. Реже — меньше нагрузки и трафика через DNS; канал считается мёртвым через 3 интервала.</p>
+    <p class="hint">После создания добавьте соединение в нужную политику: веб-интерфейс роутера → «Приоритеты подключений». Ставьте последним — канал медленный.</p>
+    <div id="pm" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Заменить только ключ</summary>
+      <input id="key" type="password" placeholder="ключ (для ChaCha20 — 32 символа)" autocomplete="off" spellcheck="false" style="margin-top:10px">
+      <button class="p" id="b-key">Сохранить ключ</button>
+      <div id="km" class="msg"></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>DNS-резолверы</summary>
+      <textarea id="res" spellcheck="false" style="margin-top:10px"></textarea>
+      <p class="hint">По одному в строке, IP или IP:порт. При белых списках обычно проходят Яндекс DNS (77.88.8.8, 77.88.8.1) или DNS оператора.</p>
+      <button class="p" id="b-res">Сохранить</button>
+      <button id="b-yandex">Яндекс DNS</button>
+      <div id="rm" class="msg"></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>Настройки панели</h2>
+    <label class="chk"><input type="checkbox" id="reqlogin"> <span>Требовать логин и пароль при входе<br><span class="hint">Если выключить — панель открывается без пароля любому устройству домашней сети. Из интернета она недоступна в любом случае.</span></span></label>
+    <div id="sm" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <details id="logd">
+      <summary>Журнал</summary>
+      <pre id="log"></pre>
+    </details>
+  </div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,body){
+  const o={headers:{'X-Requested-With':'mdui'}};
+  if(body!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
+  const r=await fetch(path,o);
+  if(r.status===401&&path!=='/login'){show(false);throw new Error('нужен вход')}
+  const j=await r.json().catch(()=>({error:'нет ответа'}));
+  if(!r.ok)throw new Error(j.error||('ошибка '+r.status));
+  return j;
+}
+function msg(el,cls,t){el.className='msg '+cls;el.textContent=t}
+function show(on){$('app').hidden=!on;$('login').hidden=on;if(on)refresh()}
+let busy=false;
+async function act(el,fn,wait){
+  if(busy)return;busy=true;
+  const bs=document.querySelectorAll('button');bs.forEach(b=>b.disabled=true);
+  msg(el,'wait',wait||'Выполняю… (подключение может занять до минуты)');
+  try{const j=await fn();msg(el,j.ok===false?'err':'ok',j.message||'Готово')}
+  catch(e){msg(el,'err',e.message)}
+  finally{busy=false;bs.forEach(b=>b.disabled=false);refresh()}
+}
+const row=(k,v)=>`<div>${k}</div><div>${v}</div>`;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dot=c=>`<span class="dot ${c}"></span>`;
+const meth={'0':'нет','1':'XOR','2':'ChaCha20','3':'AES-128-GCM','4':'AES-192-GCM','5':'AES-256-GCM'};
+async function setOpt(el,o){try{const j=await api('/api/settings',o);msg(el,'ok',j.message)}catch(e){msg(el,'err',e.message)}refresh()}
+async function refresh(){
+  let s;try{s=await api('/api/status')}catch(e){return}
+  const up=s.running&&s.socks&&s.valid&&!s.valid.startsWith('0');
+  let h='';
+  h+=row('Туннель', s.binary?(s.running?(up?dot('g')+'работает':dot('y')+'запущен, подключается'):dot('r')+'остановлен'):dot('r')+'MasterDNS не установлен');
+  h+=row('Настройки', s.configured?esc(s.domain)+' · '+(meth[s.method]||esc(s.method)):dot('r')+'нет — вставьте ссылку');
+  h+=row('Ключ', s.keySet?'задан ('+s.keyLen+' симв.)':dot('r')+'не задан');
+  h+=row('Резолверы', esc((s.resolvers||[]).join(', '))||'—');
+  if(s.valid)h+=row('Рабочих', esc(s.valid)+(s.mtu?' · '+esc(s.mtu):''));
+  h+=row('SOCKS5', esc(s.socksAddr)+(s.socks?' · слушает':' · не слушает'));
+  h+=row('Автозапуск', s.autostart?'включён':'выключен');
+  if(s.rssMB!==undefined)h+=row('Память', s.rssMB+' МБ');
+  if(s.errors&&s.errors.length&&!up)h+=row('Ошибки', '<span style="color:var(--bad)">'+s.errors.map(esc).join('<br>')+'</span>');
+  $('st').innerHTML=h;
+  $('b-start').hidden=s.running; $('b-stop').hidden=!s.running; $('b-restart').hidden=!s.running; $('b-test').hidden=!s.running;
+
+  const u=s.updates||{};
+  let c='';
+  c+=row('MasterDNS', s.binary?dot('g')+'бинарник установлен · '+esc(s.binary)+(u.masterdnsNew?' <span class="warn">· доступна '+esc(u.masterdns)+'</span>':(u.masterdns?' · последняя':'')):dot('r')+'не установлен');
+  c+=row('Панель', esc(s.panel)+(u.panelNew?' <span class="warn">· доступна '+esc(u.panel)+'</span>':''));
+  c+=row('Архитектура', esc(s.arch));
+  if(u.checked)c+=row('Проверено', esc(u.checked)+(u.error?' · <span style="color:var(--bad)">'+esc(u.error)+'</span>':''));
+  $('cmp').innerHTML=c;
+  $('b-inst').hidden=!!s.binary&&!u.masterdnsNew;
+  $('b-inst').textContent=s.binary?'Обновить MasterDNS до '+(u.masterdns||''):'Установить MasterDNS';
+  $('b-panel').hidden=!u.panelNew;
+
+  const p=s.proxy||{},w=s.watch||{};
+  let x='';
+  if(p.name){
+    x+=row('Соединение', esc(p.name)+' «'+esc(p.desc)+'» · '+(p.up?dot('g')+'включено':dot('r')+'выключено'+(w.downByUs?' (туннель не работает)':'')));
+    x+=row('В политиках', p.policies&&p.policies.length?esc(p.policies.join(', ')):'<span class="warn">ни в одной — добавьте в веб-интерфейсе роутера</span>');
+    if(s.settings&&s.settings.watchdog&&w.checked)x+=row('Проверка', (w.healthy?dot('g')+'канал работает':dot('r')+'нет выхода ('+w.fails+' подряд)')+' · '+esc(w.checked));
+    if(w.lastEvent)x+=row('Событие', esc(w.lastEvent));
+  }else x+=row('Соединение', 'не создано');
+  $('px').innerHTML=x;
+  $('b-pxc').hidden=!!p.name; $('b-pxd').hidden=!p.name;
+
+  const st=s.settings||{};
+  $('reqlogin').checked=!!st.requireLogin; $('autoupd').checked=!!st.autoUpdate; $('wd').checked=!!st.watchdog;
+  if(document.activeElement!==$('wdi'))$('wdi').value=st.watchInterval||60;
+  $('out').hidden=!st.requireLogin; $('ver').textContent=s.panel||'';
+  if(document.activeElement!==$('res'))$('res').value=(s.resolvers||[]).join('\n');
+  if($('logd').open){try{const l=await api('/api/log');$('log').textContent=(l.lines||[]).join('\n')}catch(e){}}
+}
+$('lf').onsubmit=async e=>{e.preventDefault();
+  try{await api('/login',{login:$('lu').value,password:$('lp').value});$('lp').value='';show(true)}
+  catch(er){msg($('lm'),'err',er.message)}};
+$('out').onclick=async()=>{await api('/api/logout',{}).catch(()=>{});show(false)};
+$('b-start').onclick=()=>act($('am'),()=>api('/api/action',{action:'start'}));
+$('b-stop').onclick=()=>act($('am'),()=>api('/api/action',{action:'stop'}),'Останавливаю…');
+$('b-restart').onclick=()=>act($('am'),()=>api('/api/action',{action:'restart'}));
+$('b-test').onclick=()=>act($('am'),()=>api('/api/test',{}),'Проверяю…');
+$('b-inst').onclick=()=>act($('um'),()=>api('/api/install',{what:'masterdns'}),'Скачиваю с GitHub и устанавливаю…');
+$('b-panel').onclick=()=>act($('um'),()=>api('/api/install',{what:'panel'}),'Обновляю панель…');
+$('b-chk').onclick=()=>act($('um'),async()=>{const u=await api('/api/updates',{force:true});return{ok:!u.error,message:u.error||'Проверено: MasterDNS '+(u.masterdns||'?')+(u.panel?', панель '+u.panel:'')}},'Проверяю GitHub…');
+$('b-link').onclick=()=>act($('lkm'),async()=>{const v=$('link').value.trim();if(!v)throw new Error('вставьте ссылку');const j=await api('/api/link',{link:v});$('link').value='';return j});
+$('b-key').onclick=()=>act($('km'),async()=>{const v=$('key').value.trim();if(!v)throw new Error('вставьте ключ');const j=await api('/api/key',{key:v});$('key').value='';return j});
+$('b-res').onclick=()=>act($('rm'),()=>api('/api/resolvers',{list:$('res').value}));
+$('b-yandex').onclick=()=>{$('res').value='77.88.8.8\n77.88.8.1'};
+$('b-pxc').onclick=()=>act($('pm'),()=>api('/api/proxy',{action:'create'}),'Создаю соединение в Keenetic…');
+$('b-pxd').onclick=()=>{if(confirm('Удалить Proxy-соединение MasterDNS? Оно будет убрано и из политик.'))act($('pm'),()=>api('/api/proxy',{action:'delete'}),'Удаляю…')};
+$('b-wdi').onclick=()=>{const n=parseInt($('wdi').value,10);if(!(n>=15&&n<=3600)){msg($('pm'),'err','Интервал — от 15 до 3600 секунд');return}setOpt($('pm'),{watchInterval:n})};
+$('wd').onchange=e=>setOpt($('pm'),{watchdog:e.target.checked});
+$('autoupd').onchange=e=>setOpt($('um'),{autoUpdate:e.target.checked});
+$('reqlogin').onchange=e=>{const on=e.target.checked;
+  if(!on&&!confirm('Открывать панель без пароля для всех устройств домашней сети?')){e.target.checked=true;return}
+  setOpt($('sm'),{requireLogin:on})};
+$('logd').ontoggle=refresh;
+api('/api/status').then(()=>show(true)).catch(()=>show(false));
+setInterval(()=>{if(!$('app').hidden&&!busy)refresh()},15000);
+</script>
+</body>
+</html>
