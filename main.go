@@ -386,6 +386,53 @@ func after(s, sep string) string {
 	return s
 }
 
+// Итог проверки MTU клиент пишет в журнал один раз после подключения, дальше идёт статистика,
+// поэтому итог держим в памяти и дочитываем только новые строки. Новый pid клиента — сброс.
+type mtuState struct {
+	pid, valid, mtu string
+	off             int64
+}
+
+var (
+	mtuMu sync.Mutex
+	mtuSt mtuState
+)
+
+func mtuResult(pid string) (valid, mtu string) {
+	if pid == "" {
+		return "", ""
+	}
+	mtuMu.Lock()
+	defer mtuMu.Unlock()
+	if mtuSt.pid != pid {
+		mtuSt = mtuState{pid: pid, off: mtuSt.off}
+	}
+	f, err := os.Open(logPath)
+	if err != nil {
+		return mtuSt.valid, mtuSt.mtu
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.Size() < mtuSt.off {
+		mtuSt.off = 0 // журнал обрезан
+	}
+	f.Seek(mtuSt.off, io.SeekStart)
+	r := bufio.NewReader(f)
+	for {
+		l, err := r.ReadString('\n')
+		if err != nil {
+			break // недописанную строку дочитаем в следующий раз
+		}
+		mtuSt.off += int64(len(l))
+		l = strings.TrimSpace(l)
+		if strings.Contains(l, "Total valid resolvers after MTU testing:") {
+			mtuSt.valid = after(l, "testing:")
+		} else if strings.Contains(l, "Selected Synced") {
+			mtuSt.mtu = strings.ReplaceAll(after(l, "]"), "Selected Synced ", "")
+		}
+	}
+	return mtuSt.valid, mtuSt.mtu
+}
+
 // ждём итог проверки MTU (до 60 с)
 func waitResult() (bool, string) {
 	for i := 0; i < 30; i++ {
@@ -409,6 +456,9 @@ func restartAndWait() (bool, string) {
 	svc("stop")
 	time.Sleep(time.Second)
 	os.WriteFile(logPath, nil, 0644)
+	mtuMu.Lock()
+	mtuSt = mtuState{} // журнал начат заново
+	mtuMu.Unlock()
 	svc("start")
 	return waitResult()
 }
@@ -443,7 +493,10 @@ func status() resp {
 	if len(errs) > 3 {
 		errs = errs[len(errs)-3:]
 	}
+	valid, mtu := mtuResult(pid)
+	socks, w, set := socksUp(), watchState(), getSettings()
 	st := resp{
+		"up":         tunnelUp(pid, socks, valid, w, time.Duration(set.WatchInterval)*time.Second, time.Now()),
 		"configured": len(cfg) > 0,
 		"domain":     strings.Trim(cfgGet(t, "DOMAINS"), "[]\" "),
 		"method":     cfgGet(t, "DATA_ENCRYPTION_METHOD"),
@@ -451,15 +504,15 @@ func status() resp {
 		"keyLen":     len(key),
 		"running":    pid != "",
 		"autostart":  autostart(),
-		"socks":      socksUp(),
+		"socks":      socks,
 		"socksAddr":  "127.0.0.1:" + socksPrt,
 		"resolvers":  resolvers(),
-		"valid":      after(lastMatch(l, "Total valid resolvers after MTU testing:"), "testing:"),
-		"mtu":        strings.ReplaceAll(after(lastMatch(l, "Selected Synced"), "]"), "Selected Synced ", ""),
+		"valid":      valid,
+		"mtu":        mtu,
 		"errors":     errs,
-		"settings":   getSettings(),
+		"settings":   set,
 		"proxy":      findProxy(),
-		"watch":      watchState(),
+		"watch":      w,
 		"binary":     binaryVersion(),
 		"panel":      version,
 		"arch":       runtime.GOARCH,

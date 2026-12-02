@@ -168,7 +168,7 @@ const meth={'0':'нет','1':'XOR','2':'ChaCha20','3':'AES-128-GCM','4':'AES-192
 async function setOpt(el,o){try{const j=await api('/api/settings',o);msg(el,'ok',j.message)}catch(e){msg(el,'err',e.message)}refresh()}
 async function refresh(){
   let s;try{s=await api('/api/status')}catch(e){return}
-  const up=s.running&&s.socks&&s.valid&&!s.valid.startsWith('0');
+  const up=s.up;
   let h='';
   h+=row('Туннель', s.binary?(s.running?(up?dot('g')+'работает':dot('y')+'запущен, подключается'):dot('r')+'остановлен'):dot('r')+'MasterDNS не установлен');
   h+=row('Настройки', s.configured?esc(s.domain)+' · '+(meth[s.method]||esc(s.method)):dot('r')+'нет — вставьте ссылку');

@@ -202,6 +202,24 @@ type WatchState struct {
 	Fails     int    `json:"fails"`
 	DownByUs  bool   `json:"downByUs"`
 	LastEvent string `json:"lastEvent,omitempty"`
+
+	okAt, checkAt   time.Time
+	okPid, checkPid string // pid клиента при проверке: после его перезапуска итог не считается
+}
+
+// tunnelUp — туннель работает: недавняя удачная проверка выхода; если проверок ещё не было — итог MTU из журнала.
+func tunnelUp(pid string, socks bool, valid string, w WatchState, interval time.Duration, now time.Time) bool {
+	if pid == "" || !socks {
+		return false
+	}
+	window := 2*interval + time.Minute // сама проверка длится до 50 с
+	if w.okPid == pid && now.Sub(w.okAt) <= window {
+		return true
+	}
+	if w.checkPid == pid && now.Sub(w.checkAt) <= window {
+		return false
+	}
+	return valid != "" && !strings.HasPrefix(valid, "0")
 }
 
 var (
@@ -259,11 +277,15 @@ func watchdogLoop() {
 		if p.Name == "" {
 			continue
 		}
+		pid := pidOf("masterdns-clien")
 		ok := probe()
-		now := time.Now().Format("02.01 15:04:05")
+		t := time.Now()
+		now := t.Format("02.01 15:04:05")
 		wsMu.Lock()
 		ws.Healthy, ws.Checked = ok, now
+		ws.checkAt, ws.checkPid = t, pid
 		if ok {
+			ws.okAt, ws.okPid = t, pid
 			ws.LastOK, ws.Fails = now, 0
 			oks++
 		} else {
